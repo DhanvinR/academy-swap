@@ -1,0 +1,13 @@
+# AcademySwap artwork
+
+The built-in image generation tool created the location sheet. The app serves it as a WebP file and displays individual tiles with CSS background positioning.
+
+## public/academies.webp
+
+Create one wide 2688x1088 (very wide 2.47:1 landscape) illustration sheet composed of EXACTLY FOUR SEPARATE scenic Irish travel illustrations, a precise 2 by 2 grid. Two columns, two rows, every panel a wide panorama ratio 2.47:1, all equal size. Hard cuts exactly at the horizontal and vertical midlines, no frames, no gutters, absolutely no borders, full bleed. Each scene is a different place in Ireland, in the same gorgeous contemporary graphic travel poster style. No text, no letters, no symbols, no logos, no labels in any panel. These are website card covers.
+
+TOP LEFT: Sligo. Dramatic unmistakable big majestic flat-topped Benbulben Mountain in lush malachite emerald green and deep blue shaded striated rock cliffs across the MIDDLE DISTANCE. At the foot of the mountain a charming line of brightly coloured Irish townhouses in cream, terracotta, sunny yellow, salmon pink, and white with blue slate roofs on Sligo riverfront, one narrow church spire. The Garavogue River across the bottom quarter reflecting the town in bright turquoise water. Small leafy treetop silhouettes frame the bottom corners. Two little white swans. Light cyan blue sky with a few stretched warm white puffy clouds, 3 tiny flying birds.
+TOP RIGHT: Mayo. On a clear warm day a few whitewashed Irish cottages on the left amongst golden grassy green hills with the pyramid peak of Croagh Patrick mountain in background and a little sailboat with bright sails in turquoise Clew Bay.
+BOTTOM LEFT: Ballinasloe. Clear morning, distinct old stone multi-arched bridge over the River Suck, lush green and gold trees, Irish village with a church spire behind them, pair of white swans.
+BOTTOM RIGHT: Letterkenny, Donegal. Picturesque gently sloping street flanked by colourful shopfronts with awnings and flowering hanging baskets, and a striking grey stone gothic cathedral with tall pointed spire in the skyline against rolling green hills at golden hour, peach and light apricot clouds. No signage.
+All four: Glorious clear sunny summer daylight, sophisticated illustrator's screenprint aesthetic, crisp, confident and simplified painterly shapes, super subtle tactile grain. Luminous saturated contemporary colours, beautiful layered atmospheric depth, elegant and serene, yet vibrant. Each a well composed iconic tourist postcard. Horizontally center all important features in each panel. Fill all available space. Do not write ANYTHING, no typography, no frames or mats, no drop shadows.
