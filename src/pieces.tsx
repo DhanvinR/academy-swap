@@ -5,7 +5,8 @@ import {
   Bookmark,
   Check,
   ChevronDown,
-  GraduationCap,
+  MessageCircle,
+  Copy,
   MapPin,
   MoveRight,
   Navigation,
@@ -13,7 +14,15 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { academies, type Listing, type Academy, sample, fits } from "./model";
+import {
+  methods,
+  type ContactMethod,
+  academies,
+  type Listing,
+  type Academy,
+  sample,
+  fits,
+} from "./model";
 
 export function Initials({ name }: { name: string }) {
   const initials = name
@@ -42,12 +51,59 @@ export function Scenery({ place }: { place: Academy }) {
     </div>
   );
 }
-export function Course({ p }: { p: Listing }) {
+export function Preference({ p }: { p: Listing }) {
   return (
-    <span className="cohort">
-      <GraduationCap size={18} />
-      {p.cohort || "Academy placement"}
+    <span className="preference">
+      <MessageCircle size={17} />
+      {p.contactMethod}
     </span>
+  );
+}
+export function Contact({ p }: { p: Listing }) {
+  const [message, tell] = useState("");
+  const { contact, contactMethod } = p;
+  if (!contact) return <Preference p={p} />;
+  const digits = contact
+    .replace(/[^0-9]/g, "")
+    .replace(/^00/, "")
+    .replace(/^0/, "353");
+  const href =
+    contactMethod === "Email"
+      ? "mailto:" + encodeURIComponent(contact).replace("%40", "@")
+      : contactMethod === "Instagram"
+        ? "https://www.instagram.com/" +
+          encodeURIComponent(contact.replace(/^@/, "")) +
+          "/"
+        : "https://wa.me/" + digits;
+  return (
+    <div className="contact">
+      <div>
+        <span className="fine">{contactMethod}</span>
+        <a href={href} target="_blank" rel="noopener noreferrer">
+          {contact}
+        </a>
+      </div>
+      <button
+        type="button"
+        className="round"
+        aria-label="Copy contact details"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(contact);
+            tell("Copied");
+          } catch {
+            tell("Select and copy the contact above.");
+          }
+        }}
+      >
+        {message === "Copied" ? <Check size={17} /> : <Copy size={17} />}
+      </button>
+      {message && (
+        <span className="fine" role="status">
+          {message}
+        </span>
+      )}
+    </div>
   );
 }
 export function Route({
@@ -129,11 +185,10 @@ export function Card({
           <Initials name={p.name} />
           <div>
             <h2>{p.name}</h2>
-            <Course p={p} />
+            <Preference p={p} />
           </div>
         </div>
         <Route p={p} />
-        {p.note && <p className="note">{p.note}</p>}
       </div>
     </>
   );
@@ -303,6 +358,15 @@ export function Profile({
     me?.destinations || (target ? [target.academy] : []),
   );
   const [error, setError] = useState("");
+  const [method, setMethod] = useState<ContactMethod>(
+    me?.contactMethod || "In-app chat",
+  );
+  const field =
+    method === "Email"
+      ? { type: "email", label: "Email address", example: "you@example.com" }
+      : method === "WhatsApp"
+        ? { type: "tel", label: "WhatsApp number", example: "+353 87 123 4567" }
+        : { type: "text", label: "Instagram username", example: "@username" };
   return (
     <form
       className="form"
@@ -318,18 +382,17 @@ export function Profile({
         submit({
           action: "profile",
           name,
-          avatar: me?.avatar ?? 0,
+          contactMethod: method,
+          contact: String(data.get("contact") || "").trim(),
           academy,
           destinations: to,
-          note: data.get("note"),
-          cohort: data.get("cohort"),
         });
       }}
     >
       <label>
-        Display name
+        Name
         <input
-          autoComplete="nickname"
+          autoComplete="name"
           name="name"
           defaultValue={me?.name}
           required
@@ -337,10 +400,48 @@ export function Profile({
           placeholder="Your name"
         />
       </label>
+      <div>
+        <label>
+          Preferred contact method
+          <span className="picker">
+            <select
+              value={method}
+              onChange={(e) => setMethod(e.target.value as ContactMethod)}
+            >
+              {methods.map((m) => (
+                <option key={m}>{m}</option>
+              ))}
+            </select>
+            <ChevronDown size={17} />
+          </span>
+        </label>
+        {method !== "In-app chat" && (
+          <input
+            className="contact-input"
+            key={method}
+            name="contact"
+            type={field.type}
+            aria-label={field.label}
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            required
+            maxLength={160}
+            placeholder={field.example}
+            defaultValue={method === me?.contactMethod ? me.contact : ""}
+          />
+        )}
+        <p className="fine privacy">
+          Other members see your name and contact method.{" "}
+          {method === "In-app chat"
+            ? "Private chat opens when a swap is accepted."
+            : "Only your swap partner gets your contact details after acceptance."}
+        </p>
+      </div>
       {locked && (
         <p className="fine">
-          Your academy, destinations and year are locked while you have pending
-          or accepted requests.
+          Your academy and destinations are locked while you have pending or
+          accepted requests.
         </p>
       )}
       <fieldset disabled={locked} className="fields">
@@ -377,32 +478,7 @@ export function Profile({
               ))}
           </div>
         </fieldset>
-        <label>
-          Year or rotation <em>optional</em>
-          <input
-            name="cohort"
-            disabled={false}
-            defaultValue={me?.cohort}
-            maxLength={42}
-            placeholder="e.g. 4th year"
-          />
-        </label>
       </fieldset>
-      {locked && <input type="hidden" name="cohort" value={me?.cohort || ""} />}
-      <label>
-        Note <em>optional</em>
-        <textarea
-          name="note"
-          defaultValue={me?.note}
-          placeholder="What would you like people to know?"
-          maxLength={180}
-          rows={2}
-        />
-      </label>
-      <p className="fine">
-        Anyone who adds a placement can see your name and note. Keep contact
-        details for private chat after a swap is accepted.
-      </p>
       {error && <p role="alert">{error}</p>}
       <div className="row">
         {me && (

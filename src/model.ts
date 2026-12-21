@@ -5,14 +5,20 @@ export const academies = [
   "Letterkenny",
 ] as const;
 export type Academy = (typeof academies)[number];
+export const methods = [
+  "In-app chat",
+  "WhatsApp",
+  "Email",
+  "Instagram",
+] as const;
+export type ContactMethod = (typeof methods)[number];
 export type Listing = {
   id: string;
   name: string;
   academy: Academy;
   destinations: Academy[];
-  note: string;
-  cohort: string;
-  avatar: number;
+  contactMethod: ContactMethod;
+  contact?: string;
   updated: number;
 };
 export type Offer = {
@@ -29,6 +35,7 @@ export type Message = {
   created: number;
 };
 export type Board = {
+  username?: string;
   me: Listing | null;
   listings: Listing[];
   saved: string[];
@@ -47,49 +54,37 @@ export const examples: Listing[] = [
     name: "Aoife Murphy",
     academy: "Sligo",
     destinations: ["Mayo"],
-    cohort: "4th year",
-    note: "Hoping to move closer to home in Castlebar.",
-    avatar: 0,
+    contactMethod: "WhatsApp",
   },
   {
     name: "Rohan Shah",
     academy: "Mayo",
     destinations: ["Letterkenny", "Sligo"],
-    cohort: "4th year",
-    note: "I have family in Donegal, so Letterkenny is my first choice.",
-    avatar: 1,
+    contactMethod: "In-app chat",
   },
   {
     name: "Niamh Walsh",
     academy: "Ballinasloe",
     destinations: ["Sligo"],
-    cohort: "5th year",
-    note: "Hoping to share a place with my friends in Sligo.",
-    avatar: 2,
+    contactMethod: "Email",
   },
   {
     name: "Ella Okafor",
     academy: "Letterkenny",
     destinations: ["Ballinasloe"],
-    cohort: "4th year",
-    note: "I can commute from home if I get a spot in Ballinasloe.",
-    avatar: 3,
+    contactMethod: "Instagram",
   },
   {
     name: "Conor Ryan",
     academy: "Mayo",
     destinations: ["Ballinasloe", "Letterkenny"],
-    cohort: "5th year",
-    note: "Happy to swap for either academy for the next semester.",
-    avatar: 4,
+    contactMethod: "In-app chat",
   },
   {
     name: "Mei Lin",
     academy: "Sligo",
     destinations: ["Letterkenny"],
-    cohort: "4th year",
-    note: "I already have accommodation in Letterkenny.",
-    avatar: 5,
+    contactMethod: "WhatsApp",
   },
 ].map((p, i) => ({ ...p, id: "sample-" + i, updated: 0 }) as Listing);
 export const sample = (p: Listing) => p.id.startsWith("sample-");

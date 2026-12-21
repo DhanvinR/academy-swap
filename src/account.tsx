@@ -1,121 +1,182 @@
 import { useState } from "react";
-import { Copy, Eye, EyeOff, KeyRound, LogOut } from "lucide-react";
+import { Eye, EyeOff, LogOut } from "lucide-react";
 import type { Board } from "./model";
-import { storedCode, restoreCode, clearCode } from "./service";
+import { authenticate, previousListing, signOut } from "./service";
+
 export function Access({
   after,
-  back,
+  register,
+  toggle,
+  wait,
+  busy,
 }: {
-  after: (b: Board) => void;
-  back: () => void;
+  after: (board: Board) => void;
+  register: boolean;
+  toggle: () => void;
+  wait: (active: boolean) => void;
+  busy: boolean;
 }) {
-  const [unmasked, reveal] = useState(false);
-  const [status, tell] = useState("");
-  const [input, write] = useState("");
-  const [busy, wait] = useState(false);
-  const [leaving, leave] = useState(false);
-  const key = storedCode();
-  if (!key)
-    return (
-      <form
-        className="form"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          wait(true);
-          try {
-            after(await restoreCode(input));
-          } catch (error) {
-            tell((error as Error).message);
-          } finally {
-            wait(false);
-          }
-        }}
-      >
-        <p>
-          Use your personal code to reopen your placement, requests and private
-          chat on this device.
+  const [visible, reveal] = useState(false);
+  const [error, warn] = useState("");
+  const action = register ? "Create account" : "Sign in";
+  return (
+    <form
+      className="form"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        const data = new FormData(e.currentTarget);
+        wait(true);
+        warn("");
+        try {
+          const board = await authenticate(
+            register,
+            String(data.get("username")),
+            String(data.get("password")),
+          );
+          wait(false);
+          after(board);
+        } catch (e) {
+          warn((e as Error).message);
+        } finally {
+          wait(false);
+        }
+      }}
+    >
+      {register && previousListing() && (
+        <p className="fine">
+          This account will keep the placement saved on this browser.
         </p>
-        <label>
-          Access code
+      )}
+      <label>
+        Username
+        <input
+          name="username"
+          required
+          autoComplete="username"
+          spellCheck={false}
+          autoCorrect="off"
+          autoCapitalize="none"
+          maxLength={32}
+          minLength={3}
+          placeholder={register ? "Choose a username" : "Your username"}
+        />
+      </label>
+      <div>
+        <label htmlFor="password">Password</label>
+        <div className="password">
           <input
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            type="password"
-            value={input}
-            onChange={(e) => write(e.target.value)}
+            id="password"
+            name="password"
             required
-            placeholder="Paste your access code"
+            type={visible ? "text" : "password"}
+            minLength={register ? 12 : 1}
+            maxLength={256}
+            autoComplete={register ? "new-password" : "current-password"}
+            placeholder={register ? "At least 12 characters" : "Your password"}
           />
-        </label>
-        {status && <p role="alert">{status}</p>}
-        <button className="primary" disabled={busy}>
-          <KeyRound size={18} />
-          Open my placement
-        </button>
-      </form>
-    );
-  if (leaving)
-    return (
-      <div className="flow">
-        <p>
-          Save your access code first. There’s no email reset. Your listing will
-          stay active after you sign out.
-        </p>
-        <button
-          className="primary"
-          onClick={() => {
-            clearCode();
-            location.reload();
-          }}
-        >
-          Sign out on this device
-        </button>
-        <button className="secondary" onClick={() => leave(false)}>
-          Back to my code
-        </button>
+          <button
+            type="button"
+            aria-label={visible ? "Hide password" : "Show password"}
+            onClick={() => reveal(!visible)}
+          >
+            {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
       </div>
-    );
+      {register && (
+        <p className="fine">
+          Save your password somewhere safe. There’s no password reset.
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      <button type="submit" className="primary" disabled={busy}>
+        {busy ? (register ? "Creating account…" : "Signing in…") : action}
+      </button>
+      <button
+        type="button"
+        disabled={busy}
+        className="text-button"
+        onClick={toggle}
+      >
+        {register ? "Already registered? Sign in" : "New here? Create account"}
+      </button>
+    </form>
+  );
+}
+
+export function Account({
+  username,
+  listed,
+}: {
+  username: string;
+  listed: boolean;
+}) {
+  const [confirm, show] = useState(false);
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  async function leave(remove: boolean) {
+    wait(true);
+    try {
+      await signOut(remove);
+    } catch (e) {
+      warn((e as Error).message);
+      wait(false);
+    }
+  }
   return (
     <div className="flow">
       <p>
-        Save this personal code somewhere safe. Use it to reopen your placement
-        on another device or after clearing your browser.
+        Signed in as <b>{username}</b>
       </p>
-      <p className="fine">
-        Anyone with your code can manage your listing and read your messages.
-        Keep it private. There’s no email reset.
-      </p>
-      {unmasked && <code className="code">{key}</code>}
-      <div className="row">
-        <button className="secondary grow" onClick={() => reveal(!unmasked)}>
-          {unmasked ? <EyeOff size={17} /> : <Eye size={17} />}
-          {unmasked ? "Hide" : "Show"}
-        </button>
-        <button
-          className="primary grow"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(key);
-              tell("Code copied. Save it in your password manager.");
-            } catch {
-              reveal(true);
-              tell("Select and copy the code above.");
-            }
-          }}
-        >
-          <Copy size={17} />
-          Copy code
-        </button>
-      </div>
-      {status && <p role="status">{status}</p>}
-      <button className="secondary" onClick={back}>
-        Done
-      </button>
-      <button className="text-button" onClick={() => leave(true)}>
-        <LogOut size={15} />
-        Sign out
-      </button>
+      {error && <p role="alert">{error}</p>}
+      {confirm ? (
+        <>
+          <p>
+            Delete this account and sign out everywhere? This can’t be undone.
+          </p>
+          <button
+            className="primary red"
+            disabled={busy}
+            onClick={() => leave(true)}
+          >
+            Delete my account
+          </button>
+          <button
+            className="secondary"
+            disabled={busy}
+            onClick={() => show(false)}
+          >
+            Cancel
+          </button>
+        </>
+      ) : (
+        <>
+          {listed && (
+            <p className="fine">
+              Your placement stays listed when you sign out. To delete your
+              account, remove your placement first.
+            </p>
+          )}
+          <button
+            className="primary"
+            disabled={busy}
+            onClick={() => leave(false)}
+          >
+            <LogOut size={18} />
+            Sign out
+          </button>
+          {!listed && (
+            <button
+              className="text-button danger"
+              disabled={busy}
+              onClick={() => show(true)}
+            >
+              Delete account
+            </button>
+          )}
+        </>
+      )}
     </div>
   );
 }

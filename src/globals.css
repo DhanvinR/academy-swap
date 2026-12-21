@@ -127,7 +127,7 @@ p {
 p,
 h2,
 h3,
-.cohort,
+.preference,
 .history > div {
   overflow-wrap: anywhere;
 }
@@ -204,7 +204,7 @@ nav,
 .actions,
 .hint,
 .hint span,
-.cohort,
+.preference,
 .summary,
 .small-route,
 .page-title,
@@ -454,14 +454,14 @@ main {
   font-size: 1.5rem;
   letter-spacing: -0.035em;
 }
-.cohort {
+.preference {
   gap: 6px;
   color: var(--muted);
   font-size: 0.92rem;
   font-weight: 520;
   margin-top: 3px;
 }
-.cohort svg {
+.preference svg {
   stroke-width: 1.9;
 }
 .places {
@@ -1243,7 +1243,7 @@ time {
     box-shadow: 0 0 0 4px white;
     margin-top: -12px;
   }
-  .cohort {
+  .preference {
     font-size: 0.86rem;
     gap: 5px;
   }
@@ -1501,12 +1501,6 @@ time {
 .login + .help {
   display: none;
 }
-@media (min-width: 761px) and (max-width: 895px), (max-width: 500px) {
-  .login {
-    display: none;
-  }
-}
-
 .person .avatar {
   font-size: 1.55rem;
   width: 76px;
@@ -1578,17 +1572,107 @@ time {
   color: var(--deep);
   margin: 18px auto 0;
 }
-.code {
-  padding: 14px;
-  color: var(--ink);
-  background: var(--pale);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  white-space: normal;
-  overflow-wrap: anywhere;
-  user-select: all;
-  min-width: 0;
-}
 .flow {
   grid-template-columns: minmax(0, 1fr);
+}
+.password {
+  position: relative;
+  margin-top: 7px;
+}
+.password input {
+  padding-right: 48px;
+}
+.password button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 46px;
+  color: var(--muted);
+}
+.contact-input,
+.privacy {
+  margin-top: 9px;
+}
+.fields {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: var(--pale);
+  flex-wrap: wrap;
+}
+.contact > div {
+  flex: 1;
+  min-width: 0;
+}
+.contact a {
+  display: block;
+  color: var(--deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}
+.form,
+.chat {
+  grid-template-columns: minmax(0, 1fr);
+}
+.login {
+  min-height: 40px;
+  padding-inline: 5px;
+}
+@media (min-width: 761px) and (max-width: 875px) {
+  .top-inner {
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  nav {
+    gap: 12px;
+  }
+  nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .top-inner {
+    padding-inline: 12px;
+  }
+  .login {
+    font-size: 0.82rem;
+  }
+  .tools .primary {
+    padding-inline: 11px;
+    font-size: 0.81rem;
+  }
+  .brand {
+    font-size: 1.03rem;
+  }
+  .brand img {
+    width: 26px;
+    height: 26px;
+  }
+}
+@media (max-width: 365px) {
+  .top-inner {
+    padding-inline: 9px;
+    gap: 4px;
+  }
+  .brand img {
+    display: none;
+  }
+  .brand {
+    font-size: 0.99rem;
+  }
+  .tools .primary {
+    font-size: 0.78rem;
+    padding-inline: 9px;
+  }
+  .login {
+    padding-inline: 3px;
+    font-size: 0.78rem;
+  }
 }

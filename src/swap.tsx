@@ -1,5 +1,5 @@
-import { api, storedCode } from "./service";
-import { Access } from "./account";
+import { api, hasSession } from "./service";
+import { Access, Account } from "./account";
 import {
   useEffect,
   useRef,
@@ -36,6 +36,8 @@ import {
 } from "./model";
 import {
   Card,
+  Contact,
+  Preference,
   Initials,
   Modal,
   Profile,
@@ -47,6 +49,8 @@ import {
 type Page = "Discover" | "Saved" | "Requests";
 type Dialog =
   | "access"
+  | "register"
+  | "account"
   | "profile"
   | "remove"
   | "filters"
@@ -153,6 +157,7 @@ function Chat({
   return (
     <div className="chat">
       <Summary p={offer.other} />
+      <Contact p={offer.other} />
       <p className="fine">
         You both agreed to swap. Check the approval process with your academies
         before changing placements.
@@ -283,7 +288,11 @@ export default function App({
   }
   function show(which: Dialog | null) {
     warn("");
-    open(which);
+    open(
+      which === "profile" && !board.username && mode !== "preview"
+        ? "register"
+        : which,
+    );
   }
   function close() {
     if (!locked.current) {
@@ -311,7 +320,7 @@ export default function App({
     window.scrollTo({ top: 0 });
   }
   async function refresh() {
-    if (!storedCode() || document.hidden || locked.current) return;
+    if (!hasSession() || document.hidden || locked.current) return;
     const seq = ++generation.current;
     try {
       const b = await api();
@@ -328,10 +337,13 @@ export default function App({
     try {
       showArt(localStorage.getItem("academy-swap:art") !== "off");
     } catch {}
+    const expire = () => location.reload();
+    window.addEventListener("session-expired", expire);
     const id = setInterval(refresh, 14000);
     window.addEventListener("focus", refresh);
     return () => {
       clearInterval(id);
+      window.removeEventListener("session-expired", expire);
       window.removeEventListener("focus", refresh);
       if (tick.current) clearTimeout(tick.current);
     };
@@ -495,8 +507,14 @@ export default function App({
   );
   const add = (
     <button className="primary" onClick={() => show("profile")}>
-      <Plus size={19} />
-      Add placement
+      {board.username || mode === "preview" ? (
+        <>
+          <Plus size={19} />
+          Add placement
+        </>
+      ) : (
+        <>Create account</>
+      )}
     </button>
   );
   const profileButton = me ? (
@@ -570,7 +588,7 @@ export default function App({
             ))}
           </nav>
           <div className="tools">
-            {!me && mode !== "preview" && (
+            {!board.username && mode !== "preview" && (
               <button className="login" onClick={() => show("access")}>
                 Sign in
               </button>
@@ -597,7 +615,7 @@ export default function App({
           <div className="warning">
             Could not open your placement.{" "}
             <button onClick={refresh}>Retry</button> or{" "}
-            <button onClick={() => show("access")}>manage your code</button>.
+            <button onClick={() => show("access")}>sign in again</button>.
           </div>
         )}
         {page === "Discover" && (
@@ -695,11 +713,19 @@ export default function App({
                       <ArrowRight />
                     </span>
                   </div>
-                  {!me && mode !== "preview" && (
+                  {board.username && !me && (
                     <p className="live-note">
-                      Add a placement to see live swaps or{" "}
+                      Add a placement to see live swaps.{" "}
+                      <button className="enter" onClick={() => show("account")}>
+                        My account
+                      </button>
+                    </p>
+                  )}
+                  {!board.username && mode !== "preview" && (
+                    <p className="live-note">
+                      Create an account to list your placement or{" "}
                       <button className="enter" onClick={() => show("access")}>
-                        sign in with your code
+                        sign in
                       </button>
                       .
                     </p>
@@ -836,8 +862,11 @@ export default function App({
                       <Summary p={o.other} />
                       <span className={"status " + o.status}>{o.status}</span>
                     </div>
-                    {o.other.cohort && <p className="fine">{o.other.cohort}</p>}
-                    {o.other.note && <p>{o.other.note}</p>}
+                    {o.status === "accepted" ? (
+                      <Contact p={o.other} />
+                    ) : (
+                      <Preference p={o.other} />
+                    )}
                     {o.status === "pending" &&
                       (o.incoming ? (
                         <div className="row">
@@ -887,7 +916,9 @@ export default function App({
           close={close}
           title={
             {
-              access: storedCode() ? "Your access code" : "Sign in",
+              access: "Sign in",
+              register: "Create account",
+              account: "My account",
               profile: me ? "My placement" : "Add your placement",
               remove: "Remove your listing?",
               filters: "Filter swaps",
@@ -907,16 +938,26 @@ export default function App({
             }[dialog]
           }
         >
-          {dialog === "access" && (
+          {dialog === "account" && board.username && (
+            <Account username={board.username} listed={!!me} />
+          )}
+          {(dialog === "access" || dialog === "register") && (
             <Access
+              register={dialog === "register"}
+              toggle={() => show(dialog === "access" ? "register" : "access")}
+              wait={(active) => {
+                locked.current = active;
+                saving(active);
+              }}
+              busy={busy}
               after={(b) => {
                 setBoard(b);
                 network(false);
                 apply(clearFilters);
                 go("Discover");
-                notify("Placement restored");
+                if (!b.me) open("profile");
+                else notify("Signed in");
               }}
-              back={close}
             />
           )}
           {dialog === "profile" &&
@@ -925,16 +966,6 @@ export default function App({
                 The database is not connected. You can try the example listings
                 until the shared board is ready.
               </p>
-            ) : offline && !me ? (
-              <div className="flow">
-                <p>
-                  Your saved placement couldn’t load. Please retry or manage
-                  your access code.
-                </p>
-                <button className="secondary" onClick={() => show("access")}>
-                  My access code
-                </button>
-              </div>
             ) : (
               <>
                 <Profile
@@ -946,8 +977,10 @@ export default function App({
                   submit={(data) =>
                     update(data, () => {
                       apply(clearFilters);
-                      if (me) notify("Placement updated");
-                      else show("access");
+                      close();
+                      notify(
+                        me ? "Placement updated" : "Your placement is live",
+                      );
                       if (selected && !sample(selected)) {
                         select(selected);
                         show("sent");
@@ -955,10 +988,11 @@ export default function App({
                     })
                   }
                 />
-                <button className="account-link" onClick={() => show("access")}>
-                  {me
-                    ? "Access code and sign out"
-                    : "Already listed? Sign in with an access code"}
+                <button
+                  className="account-link"
+                  onClick={() => show("account")}
+                >
+                  My account and sign out
                 </button>
               </>
             ))}
@@ -1073,7 +1107,6 @@ export default function App({
               <Summary
                 p={{
                   ...selected,
-                  avatar: me?.avatar ?? 4,
                   name: me?.name ?? "Example student",
                   academy: selected.destinations[0],
                   destinations: [selected.academy],
@@ -1148,7 +1181,8 @@ export default function App({
               <p>
                 Swap your {me?.academy} placement for {chosen.other.academy}?
                 Both listings will be hidden and other pending requests will
-                close. You’ll be able to chat privately.
+                close. You’ll see each other’s contact details and can chat
+                privately.
               </p>
               <p className="fine">
                 You’ll still need to arrange any official approval with your
@@ -1190,9 +1224,13 @@ export default function App({
               </button>
             </div>
           )}
-          {dialog === "chat" && chosen && (
-            <Chat offer={chosen} update={refresh} end={() => show("end")} />
-          )}
+          {dialog === "chat" &&
+            chosen &&
+            (accepted?.id === chosen.id ? (
+              <Chat offer={accepted} update={refresh} end={() => show("end")} />
+            ) : (
+              <p>This swap has ended.</p>
+            ))}
           {dialog === "end" && chosen && (
             <div className="flow">
               <p>
@@ -1217,8 +1255,8 @@ export default function App({
             <div className="flow instructions">
               <h3>List your placement</h3>
               <p>
-                Enter your name, your current academy and the places you’d be
-                happy to move to.
+                Choose a contact method. Enter your name, your current academy
+                and the places you’d be happy to move to.
               </p>
               <h3>Browse swaps</h3>
               <p>
@@ -1229,14 +1267,14 @@ export default function App({
               <h3>Agree and get in touch</h3>
               <p>
                 The person receiving a request can accept or decline. Acceptance
-                opens private chat in Requests. Arrange any official approval
-                with your academy.
+                shares your chosen contact details and opens private chat in
+                Requests. Arrange any official approval with your academy.
               </p>
               {!live && (
                 <p className="fine">
                   {me
                     ? "You’ll see examples until another member adds a placement."
-                    : "List a placement to see other members. Save your personal code to sign in again."}
+                    : "Sign in and list your placement to see other members."}
                 </p>
               )}
               {me ? (

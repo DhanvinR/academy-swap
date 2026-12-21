@@ -1,27 +1,21 @@
 import { empty, type Board } from "./model";
 type Config = { url: string; publishableKey: string };
 let connection: Config | undefined;
-let code = "";
-const device =
-  "academy-swap:device:" + location.pathname.replace(/index\.html$/, "");
-export function storedCode() {
-  return code;
-}
-export function clearCode() {
-  code = "";
-  try {
-    localStorage.removeItem(device);
-  } catch {}
-}
+const path = location.pathname.replace(/index\.html$/, "");
+const sessionKey = "academy-swap:session:" + path;
+const oldKey = "academy-swap:device:" + path;
+let token = "";
+export const hasSession = () => !!token;
 function keep(value: string) {
-  code = value;
+  token = value;
   try {
-    localStorage.setItem(device, code);
+    if (value) sessionStorage.setItem(sessionKey, value);
+    else sessionStorage.removeItem(sessionKey);
   } catch {}
 }
 export async function configured() {
   try {
-    code = localStorage.getItem(device) || "";
+    token = sessionStorage.getItem(sessionKey) || "";
   } catch {}
   try {
     const raw = await fetch("./connection.json", { cache: "no-store" });
@@ -39,12 +33,7 @@ export async function configured() {
   } catch {}
   return false;
 }
-function newCode() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(32)), (c) =>
-    c.toString(16).padStart(2, "0"),
-  ).join("");
-}
-async function rpc<T>(access: string, command: unknown): Promise<T> {
+async function rpc<T>(route: "auth" | "board", body: unknown): Promise<T> {
   if (!connection)
     throw Error(
       "The shared database is not connected yet. Only examples are available.",
@@ -55,14 +44,14 @@ async function rpc<T>(access: string, command: unknown): Promise<T> {
   };
   if (!local) headers.apikey = connection.publishableKey;
   const r = await fetch(
-    local ? "./api/swap" : connection.url + "/rest/v1/rpc/academy_swap",
+    local ? "./api/" + route : connection.url + "/rest/v1/rpc/academy_" + route,
     {
       method: "POST",
       headers,
       cache: "no-store",
       credentials: "omit",
       referrerPolicy: "no-referrer",
-      body: JSON.stringify({ access_code: access, command }),
+      body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     },
   );
@@ -73,29 +62,98 @@ async function rpc<T>(access: string, command: unknown): Promise<T> {
   }
   return await r.json();
 }
-export async function restoreCode(value: string) {
-  const key = value.trim().toLowerCase().replace(/\s/g, "");
-  if (!/^[a-f0-9]{64}$/.test(key))
-    throw Error("Enter the complete 64-character access code.");
-  const board = await rpc<Board>(key, { action: "board" });
-  if (!board.me) throw Error("No placement found for that code.");
-  keep(key);
-  return board;
+
+export function previousListing() {
+  try {
+    return !!localStorage.getItem(oldKey);
+  } catch {
+    return false;
+  }
+}
+export async function authenticate(
+  register: boolean,
+  username: string,
+  password: string,
+) {
+  const handle = username.trim().toLowerCase();
+  if (!/^[a-z0-9_][a-z0-9_.-]{2,31}$/.test(handle))
+    throw Error(
+      "Use 3–32 letters or numbers. You can also use underscores, dots or hyphens. Start with a letter, number or underscore.",
+    );
+  if (register && (password.length < 12 || !password.trim()))
+    throw Error("Pick a password with at least 12 characters.");
+  // A password-derived credential goes only to the account endpoint over HTTPS.
+  // It is a login secret, so never log or persist it.
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
+  const bits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      hash: "SHA-256",
+      salt: encoder.encode("AcademySwap:v2:" + handle),
+      iterations: 600000,
+    },
+    key,
+    256,
+  );
+  const credential = Array.from(new Uint8Array(bits), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+  let legacy = null;
+  if (register && previousListing()) legacy = localStorage.getItem(oldKey);
+  const result = await rpc<{ session?: string; error?: string }>("auth", {
+    mode: register ? "register" : "login",
+    handle,
+    credential,
+    legacy,
+  });
+  if (!result.session)
+    throw Error(result.error || "Could not sign in. Try again.");
+  keep(result.session);
+  if (legacy)
+    try {
+      localStorage.removeItem(oldKey);
+    } catch {}
+  return await api();
+}
+export async function signOut(remove = false) {
+  if (remove) await api({ action: "delete_account" });
+  else
+    try {
+      await api({ action: "logout" });
+    } catch {
+      /* Still clear access on this device when offline. */
+    }
+  keep("");
+  location.reload();
 }
 export async function api<T = Board>(
   input?: unknown,
   thread?: string,
 ): Promise<T> {
-  const command = (input ??
-    (thread ? { action: "chat", id: thread } : { action: "board" })) as {
-    action: string;
-  };
-  if (!code && command.action === "board") return empty as T;
-  if (!code && command.action !== "profile")
-    throw Error("Add your placement or restore your access code.");
-  const key = code || newCode();
-  const out = await rpc<T>(key, command);
-  if (command.action === "profile") keep(key);
-  if (command.action === "remove") clearCode();
-  return out;
+  const command =
+    input ?? (thread ? { action: "chat", id: thread } : { action: "board" });
+  if (!token) {
+    if (!input && !thread) return empty as T;
+    throw Error("Please sign in again.");
+  }
+  const sent = token;
+  try {
+    return await rpc<T>("board", { session_token: sent, command });
+  } catch (error) {
+    if (
+      sent === token &&
+      (error as Error).message === "Please sign in again."
+    ) {
+      keep("");
+      window.dispatchEvent(new Event("session-expired"));
+    }
+    throw error;
+  }
 }

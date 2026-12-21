@@ -2,7 +2,7 @@ import http from "node:http";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { connect } from "./local-db.mjs";
-const { rpc } = await connect(
+const { rpc, auth } = await connect(
   process.env.EPHEMERAL_DATABASE === "1" ? undefined : "./.data",
 );
 const port = Number(process.env.PORT || 4189);
@@ -37,7 +37,7 @@ http
     if (!pathname.startsWith(prefix)) return json(404, {});
     const file = pathname.slice(prefix.length) || "index.html";
     if (file === "connection.json") return json(200, { url: "local" });
-    if (file === "api/swap") {
+    if (file === "api/board" || file === "api/auth") {
       if (
         req.method !== "POST" ||
         req.headers.origin !== "http://" + host ||
@@ -51,8 +51,9 @@ http
           body += part;
           if (body.length > 10000) return json(413, {});
         }
-        const { access_code, command } = JSON.parse(body);
-        return json(200, await rpc(access_code, command));
+        const input = JSON.parse(body);
+        if (file === "api/auth") return json(200, await auth(input));
+        return json(200, await rpc(input.session_token, input.command));
       } catch (e) {
         return json(
           400,
